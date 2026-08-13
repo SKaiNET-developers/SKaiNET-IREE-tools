@@ -1,0 +1,31 @@
+# skainet/iree-compiler:<ver>-cuda — GPU-enabled variant of the pinned compiler image.
+# Supersedes SKaiNET-build-tools' iree-compiler:cuda-latest (which pinned a stale
+# calendar version via ENV but pip-installed the legacy, unpinned iree-compiler/iree-runtime
+# packages). Same subcommand entrypoint as the CPU image.
+#
+# Build via `make cuda`.
+ARG CUDA_VERSION=12.4.1
+FROM nvidia/cuda:${CUDA_VERSION}-devel-ubuntu22.04
+
+ARG IREE_VERSION
+RUN test -n "${IREE_VERSION}" || { echo "IREE_VERSION build-arg required (use make)"; exit 1; }
+
+LABEL org.opencontainers.image.title="skainet/iree-compiler-cuda" \
+      org.opencontainers.image.source="https://github.com/SKaiNET-developers/SKaiNET-iree-toolchain" \
+      iree.version="${IREE_VERSION}"
+ENV IREE_VERSION=${IREE_VERSION}
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3 python3-pip clang lld \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN pip3 install --no-cache-dir \
+        "iree-base-compiler==${IREE_VERSION}" \
+        "iree-base-runtime==${IREE_VERSION}" \
+ && iree-compile --version && iree-run-module --help >/dev/null
+
+WORKDIR /work
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+ENTRYPOINT ["entrypoint.sh"]
+CMD ["help"]

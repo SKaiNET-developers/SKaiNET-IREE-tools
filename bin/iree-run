@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Consumer-facing wrapper around the skainet IREE images.
+#
+#   iree-run compiler <subcommand…>   # runs skainet/iree-compiler:<ver>, CWD mounted at /work
+#   iree-run android  <subcommand…>   # runs skainet/iree-android:<ver>, CWD at /src (ro), CWD/out at /out
+#
+# Auto-builds the image from this repo if the tag is missing. Applies the standard
+# versioned cache mounts for the android image. Override the cache root with IREE_CACHE
+# (e.g. IREE_CACHE=$HOME/whisper_iree_cache for pre-migration warm caches).
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=/dev/null
+source "$HERE/versions.env"
+REGISTRY="${REGISTRY:-skainet}"
+
+ROLE="${1:?usage: iree-run <compiler|android> <subcommand…>}"
+shift
+
+case "$ROLE" in
+  compiler) IMAGE="$REGISTRY/iree-compiler:$IREE_VERSION"; MAKE_TARGET=compiler ;;
+  android)  IMAGE="$REGISTRY/iree-android:$IREE_VERSION";  MAKE_TARGET=android ;;
+  *) echo "unknown role '$ROLE' (compiler|android)"; exit 2 ;;
+esac
+
+if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  echo "==> $IMAGE missing — building via make $MAKE_TARGET"
+  make -C "$HERE" "$MAKE_TARGET"
+fi
+
+if [ "$ROLE" = "compiler" ]; then
+  exec docker run --rm -v "$PWD":/work -w /work "$IMAGE" "$@"
+fi
+
+# android: standard cache convention — versioned root so an IREE bump can't poison caches.
+CACHE="${IREE_CACHE:-$HOME/.cache/skainet-iree/$IREE_VERSION}"
+mkdir -p "$PWD/out" "$CACHE/build-host"
+ABI=""
+for a in "$@"; do
+  case "$a" in armeabi-v7a|arm64-v8a) ABI="$a"; break ;; esac
+done
+[ -n "$ABI" ] && mkdir -p "$CACHE/build-$ABI"
+exec docker run --rm \
+  -v "$PWD":/src:ro -v "$PWD/out":/out \
+  -v "$CACHE/build-host":/iree/build-host \
+  ${ABI:+-v "$CACHE/build-$ABI":/iree/build-$ABI} \
+  --add-host host.docker.internal:host-gateway \
+  "$IMAGE" "$@"

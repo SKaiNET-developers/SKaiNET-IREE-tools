@@ -1,0 +1,99 @@
+# SKaiNET-IREE-toolchain
+
+One home for all dockerized [IREE](https://iree.dev) tooling used across SKaiNET projects.
+Consolidates 6 previously scattered per-repo Dockerfiles (whisper, moonshine, embedder,
+KMP, conformance, coral) into a pinned, hierarchical image family.
+
+> This repo was formerly **SKaiNET-build-tools** (CUDA-only compile image + Python CLI,
+> renamed — the old URL redirects here). That v1 design is preserved in git history; its
+> CUDA image lives on, fixed and pinned, as `docker/compiler/Dockerfile.cuda`, and its
+> Python CLI is replaced by `bin/iree-run` + the images' subcommand entrypoints.
+
+**Local builds only** — no registry, no `latest` tags. `versions.env` is the single source
+of truth for every pin:
+
+```
+IREE_VERSION=3.11.0   # pip pin AND git tag v3.11.0
+NDK_VERSION=r27c
+ANDROID_API=29
+```
+
+## Images
+
+| Image | What | Build |
+|---|---|---|
+| `skainet/iree-compiler:3.11.0` | Pinned `iree-compile` + host `iree-run-module` (pip) + clang/lld for Android system-.so linking | `make compiler` |
+| `skainet/iree-compiler:3.11.0-cuda` | Same, on nvidia/cuda 12.4.1 for GPU-enabled host compiles | `make cuda` |
+| `skainet/iree-android:3.11.0` | IREE **runtime source tree** + NDK r27c; cross-builds JNI `.so`s, `iree-run-module`, static-lib SDKs for `arm64-v8a` / `armeabi-v7a` | `make android` |
+| `skainet/iree-dev:3.11.0` | Full-submodule source tree (compiler buildable) — vendor base, huge, opt-in | `make dev` |
+
+Every image bakes `ENV IREE_VERSION` (+`NDK_VERSION`) and OCI labels — read pins from the
+image (`docker run --rm --entrypoint sh skainet/iree-compiler:3.11.0 -c 'echo $IREE_VERSION'`),
+never by scraping a Dockerfile.
+
+## Quickstart
+
+```bash
+make compiler android
+
+# Compile MLIR → vmfb (CWD mounted at /work):
+bin/iree-run compiler compile-vulkan model.mlir --out model.vmfb          # Mali valhall4
+bin/iree-run compiler compile-cpu model.mlir --target arm64               # Android CPU, system-.so linked
+
+# Cross-build a JNI .so against the IREE runtime (CWD at /src, result in ./out):
+bin/iree-run android build-so arm64-v8a --name skainet_embedder \
+  --src /src/skainet_embedder_jni.c --vulkan
+
+# On-device tools:
+bin/iree-run android build-runtime arm64-v8a --vulkan
+bin/iree-run android deploy arm64-v8a model.vmfb
+```
+
+`bin/iree-run` auto-builds a missing image and applies the standard mounts. Run bare
+subcommand-less containers for built-in help: `docker run --rm skainet/iree-android:3.11.0`.
+
+## Cache convention
+
+Android cross-builds reuse warm CMake trees via two mounts, handled by `bin/iree-run`:
+
+```
+${IREE_CACHE:-$HOME/.cache/skainet-iree/<IREE_VERSION>}/build-host  → /iree/build-host
+${IREE_CACHE:-...}/build-<abi>                                      → /iree/build-<abi>
+```
+
+The cache root is versioned so an IREE bump can never poison caches. Pre-migration warm
+caches keep working: `IREE_CACHE=$HOME/whisper_iree_cache bin/iree-run android …`
+(identical internal paths).
+
+## iOS
+
+Not dockerizable: the Apple SDK/Xcode toolchain only runs on macOS and its license forbids
+redistribution in a Linux container. Use `scripts/build-ios-runtime.sh` on a Mac — it shares
+the same `versions.env` pin and runtime-only source layout. Compiling vmfbs *for* iOS still
+works in the Linux `iree-compiler` image; only the runtime link step needs the Mac.
+
+## Vendor layers
+
+Proprietary or fork-based toolchains (e.g. Synaptics Torq) live in their own repos
+and layer on these bases — the guaranteed contract is in
+[docs/VENDOR_LAYERS.md](docs/VENDOR_LAYERS.md).
+
+## Verification
+
+```bash
+make verify
+```
+
+- `verify/verify-vmfb.sh` — compiles + runs a StableHLO module with the compiler image and
+  checks the numeric result and the baked version pin.
+- `verify/verify-embedder-so.sh` — rebuilds `libskainet_embedder.so` (both ABIs) with the
+  android image and compares ELF header, `NEEDED`/`SONAME`, exported symbol set, and size
+  (±5 %) against the binaries committed in `skainet-embedder-android`.
+
+## Version bump procedure
+
+1. Edit `versions.env`.
+2. `make all` (new tags appear; old tags remain for rollback).
+3. `make verify`.
+4. Recompile all vmfbs whose runtime moves across an IREE bytecode version boundary
+   (e.g. 3.7.x ↔ 3.11.0 is v15 ↔ v17 — old modules are rejected at load).
