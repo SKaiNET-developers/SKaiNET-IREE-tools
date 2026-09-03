@@ -28,8 +28,12 @@ if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   make -C "$HERE" "$MAKE_TARGET"
 fi
 
+# Run as the invoking user: otherwise every output is root-owned and `iree-convert-parameters`
+# writes its .irpa 0640, which the host user cannot read and `adb push` then pushes as 0 bytes (#2).
+AS_USER=(--user "$(id -u):$(id -g)" -e HOME=/tmp)
+
 if [ "$ROLE" = "compiler" ]; then
-  exec docker run --rm -v "$PWD":/work -w /work "$IMAGE" "$@"
+  exec docker run --rm "${AS_USER[@]}" -v "$PWD":/work -w /work "$IMAGE" "$@"
 fi
 
 # android: standard cache convention — versioned root so an IREE bump can't poison caches.
@@ -40,7 +44,7 @@ for a in "$@"; do
   case "$a" in armeabi-v7a|arm64-v8a) ABI="$a"; break ;; esac
 done
 [ -n "$ABI" ] && mkdir -p "$CACHE/build-$ABI"
-exec docker run --rm \
+exec docker run --rm "${AS_USER[@]}" \
   -v "$PWD":/src:ro -v "$PWD/out":/out \
   -v "$CACHE/build-host":/iree/build-host \
   ${ABI:+-v "$CACHE/build-$ABI":/iree/build-$ABI} \

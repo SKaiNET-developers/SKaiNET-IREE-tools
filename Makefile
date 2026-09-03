@@ -11,12 +11,14 @@ all: compiler android
 compiler:
 	docker build \
 	  --build-arg IREE_VERSION=$(IREE_VERSION) \
+	  --build-arg IREE_PIP_FIND_LINKS=$(IREE_PIP_FIND_LINKS) \
 	  -t $(REGISTRY)/iree-compiler:$(IREE_VERSION) \
 	  docker/compiler
 
 cuda:
 	docker build \
 	  --build-arg IREE_VERSION=$(IREE_VERSION) \
+	  --build-arg IREE_PIP_FIND_LINKS=$(IREE_PIP_FIND_LINKS) \
 	  --build-arg CUDA_VERSION=$(CUDA_VERSION) \
 	  -f docker/compiler/Dockerfile.cuda \
 	  -t $(REGISTRY)/iree-compiler:$(IREE_VERSION)-cuda \
@@ -25,6 +27,7 @@ cuda:
 android:
 	docker build \
 	  --build-arg IREE_VERSION=$(IREE_VERSION) \
+	  --build-arg IREE_GIT_REF=$(IREE_GIT_REF) \
 	  --build-arg NDK_VERSION=$(NDK_VERSION) \
 	  --build-arg ANDROID_API=$(ANDROID_API) \
 	  -t $(REGISTRY)/iree-android:$(IREE_VERSION) \
@@ -35,6 +38,7 @@ android:
 dev:
 	docker build \
 	  --build-arg IREE_VERSION=$(IREE_VERSION) \
+	  --build-arg IREE_GIT_REF=$(IREE_GIT_REF) \
 	  --build-arg NDK_VERSION=$(NDK_VERSION) \
 	  --build-arg ANDROID_API=$(ANDROID_API) \
 	  -t $(REGISTRY)/iree-dev:$(IREE_VERSION) \
@@ -45,4 +49,4 @@ verify:
 	verify/verify-embedder-so.sh
 
 print-versions:
-	@echo IREE_VERSION=$(IREE_VERSION) NDK_VERSION=$(NDK_VERSION) ANDROID_API=$(ANDROID_API)
+	@echo IREE_VERSION=$(IREE_VERSION) NDK_VERSION=$(NDK_VERSION) ANDROID_API=$(ANDROID_API) IREE_PIP_FIND_LINKS=$(IREE_PIP_FIND_LINKS) IREE_GIT_REF=$(IREE_GIT_REF)

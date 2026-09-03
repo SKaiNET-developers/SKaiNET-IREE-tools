@@ -7,6 +7,8 @@
 FROM python:3.11-slim
 
 ARG IREE_VERSION
+# Empty for stable releases; a pip --find-links page for nightly candidates (see versions.env).
+ARG IREE_PIP_FIND_LINKS=
 RUN test -n "${IREE_VERSION}" || { echo "IREE_VERSION build-arg required (use make)"; exit 1; }
 
 LABEL org.opencontainers.image.title="skainet/iree-compiler" \
@@ -17,7 +19,7 @@ LABEL org.opencontainers.image.title="skainet/iree-compiler" \
 #   docker run --rm skainet/iree-compiler:<ver> sh -c 'echo $IREE_VERSION'
 ENV IREE_VERSION=${IREE_VERSION}
 
-RUN pip install --no-cache-dir \
+RUN pip install --no-cache-dir --pre ${IREE_PIP_FIND_LINKS:+--find-links "$IREE_PIP_FIND_LINKS"} \
         "iree-base-compiler==${IREE_VERSION}" \
         "iree-base-runtime==${IREE_VERSION}" \
  && iree-compile --version && iree-run-module --help >/dev/null
