@@ -118,6 +118,13 @@ candidate never shadows a stable tag and the previous stable images stay usable 
 A candidate pin is temporary: replace it with the stable version the week it lands on PyPI, and
 recompile (step 4) if the bytecode version moved. Why one might need a candidate: 3.11.0's SPIR-V
 backend cannot lower a fused gather + reduce + select dispatch (`failed to legalize operation
-'vector.step'`, iree-org/iree#24035) — the token-embedding lookup of every LLM graph — fixed by
-iree-org/iree#24046 on 2026-04-08, i.e. in every 3.12.0 candidate. `make verify` reports whether the
-pinned compiler has the fix.
+'vector.step'`, iree-org/iree#24035) — the token-embedding lookup of every LLM graph. iree-org/iree#24046
+(2026-04-08) fixed that specific error, but as of `iree-3.12.0rc20260903` the same dispatch fails one
+step later (`failed to legalize operation 'memref.alloc' : memref<1xindex, #spirv.storage_class<Workgroup>>`),
+so the pin here stays on 3.11.0 and LLM graphs keep the embedding gather on the host for Vulkan.
+`make verify` reports whether the pinned compiler compiles that dispatch, so a future bump shows
+the state of this gap without a manual test.
+
+Bytecode boundary measured for 3.11.0 → 3.12.0rc: modules compiled by the candidate need the `hal`
+VM module at version 7; the 3.11.0 runtime provides 6 (`required module 'hal' version mismatch;
+have 6 but require 7`), so step 5 above is mandatory for that bump.
