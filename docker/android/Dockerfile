@@ -10,6 +10,8 @@
 FROM ubuntu:24.04
 
 ARG IREE_VERSION
+# Git ref to clone; defaults to v${IREE_VERSION}. Candidates are tagged iree-<ver> (see versions.env).
+ARG IREE_GIT_REF=
 ARG NDK_VERSION
 ARG ANDROID_API=29
 RUN test -n "${IREE_VERSION}" && test -n "${NDK_VERSION}" \
@@ -35,7 +37,7 @@ RUN curl -fsSL "https://dl.google.com/android/repository/android-ndk-${NDK_VERSI
     && unzip -q /tmp/ndk.zip -d /opt && rm /tmp/ndk.zip \
     && ln -s "/opt/android-ndk-${NDK_VERSION}" /opt/android-ndk
 
-RUN git clone --depth 1 --branch "v${IREE_VERSION}" https://github.com/iree-org/iree.git /iree
+RUN git clone --depth 1 --branch "${IREE_GIT_REF:-v${IREE_VERSION}}" https://github.com/iree-org/iree.git /iree
 WORKDIR /iree
 # Runtime-only: skip the heavy compiler-frontend submodules.
 RUN git -c submodule.third_party/llvm-project.update=none \

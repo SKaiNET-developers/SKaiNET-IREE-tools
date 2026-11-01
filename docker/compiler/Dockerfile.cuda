@@ -8,6 +8,7 @@ ARG CUDA_VERSION=12.4.1
 FROM nvidia/cuda:${CUDA_VERSION}-devel-ubuntu22.04
 
 ARG IREE_VERSION
+ARG IREE_PIP_FIND_LINKS=
 RUN test -n "${IREE_VERSION}" || { echo "IREE_VERSION build-arg required (use make)"; exit 1; }
 
 LABEL org.opencontainers.image.title="skainet/iree-compiler-cuda" \
@@ -19,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         python3 python3-pip clang lld \
  && rm -rf /var/lib/apt/lists/*
 
-RUN pip3 install --no-cache-dir \
+RUN pip3 install --no-cache-dir --pre ${IREE_PIP_FIND_LINKS:+--find-links "$IREE_PIP_FIND_LINKS"} \
         "iree-base-compiler==${IREE_VERSION}" \
         "iree-base-runtime==${IREE_VERSION}" \
  && iree-compile --version && iree-run-module --help >/dev/null

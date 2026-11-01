@@ -96,4 +96,35 @@ make verify
 2. `make all` (new tags appear; old tags remain for rollback).
 3. `make verify`.
 4. Recompile all vmfbs whose runtime moves across an IREE bytecode version boundary
-   (e.g. 3.7.x ↔ 3.11.0 is v15 ↔ v17 — old modules are rejected at load).
+   (e.g. 3.7.x ↔ 3.11.0 is v15 ↔ v17 — old modules are rejected at load with
+   `bytecode version mismatch; runtime supports X.Y, module has X.Y`).
+5. Rebuild every checked-in runtime `.so` that must load the new modules against the new
+   `skainet/iree-android:<ver>` (e.g. `libskainet_iree_redecode.so` in SKaiNET-transformers
+   `llm-runtime/iree-android`), and ship it together with the modules it must match.
+
+### Candidate (nightly) pins
+
+IREE publishes nightly pre-releases as GitHub releases (`iree-3.12.0rcYYYYMMDD`), with wheels on
+<https://iree.dev/pip-release-links.html> — never on PyPI. To build the image family on a candidate:
+
+```
+IREE_VERSION=3.12.0rc20260903
+IREE_PIP_FIND_LINKS=https://iree.dev/pip-release-links.html
+IREE_GIT_REF=iree-3.12.0rc20260903
+```
+
+The image tags carry the full candidate string (`skainet/iree-compiler:3.12.0rc20260903`), so a
+candidate never shadows a stable tag and the previous stable images stay usable side by side.
+A candidate pin is temporary: replace it with the stable version the week it lands on PyPI, and
+recompile (step 4) if the bytecode version moved. Why one might need a candidate: 3.11.0's SPIR-V
+backend cannot lower a fused gather + reduce + select dispatch (`failed to legalize operation
+'vector.step'`, iree-org/iree#24035) — the token-embedding lookup of every LLM graph. iree-org/iree#24046
+(2026-04-08) fixed that specific error, but as of `iree-3.12.0rc20260903` the same dispatch fails one
+step later (`failed to legalize operation 'memref.alloc' : memref<1xindex, #spirv.storage_class<Workgroup>>`),
+so the pin here stays on 3.11.0 and LLM graphs keep the embedding gather on the host for Vulkan.
+`make verify` reports whether the pinned compiler compiles that dispatch, so a future bump shows
+the state of this gap without a manual test.
+
+Bytecode boundary measured for 3.11.0 → 3.12.0rc: modules compiled by the candidate need the `hal`
+VM module at version 7; the 3.11.0 runtime provides 6 (`required module 'hal' version mismatch;
+have 6 but require 7`), so step 5 above is mandatory for that bump.
