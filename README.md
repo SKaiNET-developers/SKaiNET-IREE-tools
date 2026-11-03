@@ -40,6 +40,12 @@ make compiler android
 bin/iree-run compiler compile-vulkan model.mlir --out model.vmfb          # Mali valhall4
 bin/iree-run compiler compile-cpu model.mlir --target arm64               # Android CPU, system-.so linked
 
+# Portable Vulkan and Linux AArch64 CPU, preserving StableHLO/precision flags:
+bin/iree-run compiler compile-vulkan model.mlir --target generic \
+  --iree-input-type=stablehlo --iree-input-demote-f32-to-f16=false
+bin/iree-run compiler compile-cpu model.mlir --target linux-arm64 \
+  --iree-input-type=stablehlo
+
 # Cross-build a JNI .so against the IREE runtime (CWD at /src, result in ./out):
 bin/iree-run android build-so arm64-v8a --name skainet_embedder \
   --src /src/skainet_embedder_jni.c --vulkan
@@ -51,6 +57,21 @@ bin/iree-run android deploy arm64-v8a model.vmfb
 
 `bin/iree-run` auto-builds a missing image and applies the standard mounts. Run bare
 subcommand-less containers for built-in help: `docker run --rm skainet/iree-android:3.11.0`.
+
+`compile-vulkan --target generic` omits the Mali-specific target option and uses
+IREE's portable Vulkan defaults. It does not prove compatibility or performance
+on a particular GPU; compile and execute the actual workload on the intended
+device. The existing default remains `valhall4`, also configurable through
+`VULKAN_TARGET`.
+
+`compile-cpu --target linux-arm64` uses the `aarch64-unknown-linux-gnu` triple,
+generic CPU code generation and the embedded ELF loader. The existing `arm64`
+and `arm32` options continue to target Android. `--cpu` can select a CPU explicitly.
+
+Both wrappers forward extra compiler arguments exactly, including arguments with
+spaces. An optional `--` ends wrapper-option parsing. Unsupported compiler flags
+now fail in `iree-compile` instead of being silently discarded. Use a rebuilt
+compiler image to pick up entrypoint changes; the IREE version pin is unchanged.
 
 ## Cache convention
 
@@ -83,6 +104,9 @@ and layer on these bases — the guaranteed contract is in
 ```bash
 make verify
 ```
+
+`make verify-cli` runs the wrapper argument/target regression tests with a local
+fake compiler; it needs Python 3 and Bash but no Docker image or model files.
 
 - `verify/verify-vmfb.sh` — compiles + runs a StableHLO module with the compiler image and
   checks the numeric result and the baked version pin.

@@ -4,7 +4,7 @@ export
 
 REGISTRY ?= skainet
 
-.PHONY: all compiler cuda android dev verify print-versions
+.PHONY: all compiler cuda android dev verify verify-cli print-versions
 
 all: compiler android
 
@@ -44,7 +44,10 @@ dev:
 	  -t $(REGISTRY)/iree-dev:$(IREE_VERSION) \
 	  docker/dev
 
-verify:
+verify-cli:
+	python3 -m unittest discover -s verify -p 'test_compiler_entrypoint.py' -v
+
+verify: verify-cli
 	verify/verify-vmfb.sh
 	verify/verify-embedder-so.sh
 
