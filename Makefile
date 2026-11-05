@@ -4,7 +4,7 @@ export
 
 REGISTRY ?= skainet
 
-.PHONY: all compiler cuda android dev verify print-versions
+.PHONY: all compiler cuda android dev verify test-convert print-versions
 
 all: compiler android
 
@@ -47,6 +47,10 @@ dev:
 verify:
 	verify/verify-vmfb.sh
 	verify/verify-embedder-so.sh
+
+# Pure-Python format logic (GGUF I2_S -> .irpa), no Docker/IREE dependency.
+test-convert:
+	cd convert && python3 -m unittest test_gguf_to_irpa -v
 
 print-versions:
 	@echo IREE_VERSION=$(IREE_VERSION) NDK_VERSION=$(NDK_VERSION) ANDROID_API=$(ANDROID_API) IREE_PIP_FIND_LINKS=$(IREE_PIP_FIND_LINKS) IREE_GIT_REF=$(IREE_GIT_REF)

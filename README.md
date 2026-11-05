@@ -65,6 +65,13 @@ The cache root is versioned so an IREE bump can never poison caches. Pre-migrati
 caches keep working: `IREE_CACHE=$HOME/whisper_iree_cache bin/iree-run android …`
 (identical internal paths).
 
+## Conversion
+
+`convert/gguf_to_irpa.py` extracts a GGUF's I2_S (ternary/BitNet) tensors into a `.irpa`
+parameter archive ready for `iree-compile --iree-opt-import-parameters=`. Pure Python, stdlib
+only, no dependency on the SKaiNET JVM toolchain — see [convert/README.md](convert/README.md)
+for the rationale (why IREE-facing conversion lives here, not in SKaiNET core) and usage.
+
 ## iOS
 
 Not dockerizable: the Apple SDK/Xcode toolchain only runs on macOS and its license forbids
