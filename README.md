@@ -106,6 +106,13 @@ build. Outputs land in `./out` **on the host**; deploying to a glibc Linux ARM64
 `scp out/iree-run-module-linux-arm64 user@board:` — no adb, no Python, no container on
 the board.
 
+## Conversion
+
+`convert/gguf_to_irpa.py` extracts a GGUF's I2_S (ternary/BitNet) tensors into a `.irpa`
+parameter archive ready for `iree-compile --iree-opt-import-parameters=`. Pure Python, stdlib
+only, no dependency on the SKaiNET JVM toolchain — see [convert/README.md](convert/README.md)
+for the rationale (why IREE-facing conversion lives here, not in SKaiNET core) and usage.
+
 ## iOS
 
 Not dockerizable: the Apple SDK/Xcode toolchain only runs on macOS and its license forbids
