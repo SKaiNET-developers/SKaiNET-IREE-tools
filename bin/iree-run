@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Consumer-facing wrapper around the skainet IREE images.
 #
-#   iree-run compiler <subcommand…>   # runs skainet/iree-compiler:<ver>, CWD mounted at /work
-#   iree-run android  <subcommand…>   # runs skainet/iree-android:<ver>, CWD at /src (ro), CWD/out at /out
+#   iree-run compiler <subcommand…>      # runs skainet/iree-compiler:<ver>, CWD mounted at /work
+#   iree-run android  <subcommand…>      # runs skainet/iree-android:<ver>, CWD at /src (ro), CWD/out at /out
+#   iree-run linux-arm64 <subcommand…>   # runs skainet/iree-linux-arm64:<ver>, CWD at /src (ro), CWD/out at /out
 #
 # Auto-builds the image from this repo if the tag is missing. Applies the standard
 # versioned cache mounts for the android image. Override the cache root with IREE_CACHE
@@ -14,13 +15,14 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 source "$HERE/versions.env"
 REGISTRY="${REGISTRY:-skainet}"
 
-ROLE="${1:?usage: iree-run <compiler|android> <subcommand…>}"
+ROLE="${1:?usage: iree-run <compiler|android|linux-arm64> <subcommand…>}"
 shift
 
 case "$ROLE" in
-  compiler) IMAGE="$REGISTRY/iree-compiler:$IREE_VERSION"; MAKE_TARGET=compiler ;;
-  android)  IMAGE="$REGISTRY/iree-android:$IREE_VERSION";  MAKE_TARGET=android ;;
-  *) echo "unknown role '$ROLE' (compiler|android)"; exit 2 ;;
+  compiler)    IMAGE="$REGISTRY/iree-compiler:$IREE_VERSION";    MAKE_TARGET=compiler ;;
+  android)     IMAGE="$REGISTRY/iree-android:$IREE_VERSION";     MAKE_TARGET=android ;;
+  linux-arm64) IMAGE="$REGISTRY/iree-linux-arm64:$IREE_VERSION"; MAKE_TARGET=linux-arm64 ;;
+  *) echo "unknown role '$ROLE' (compiler|android|linux-arm64)"; exit 2 ;;
 esac
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
@@ -36,9 +38,20 @@ if [ "$ROLE" = "compiler" ]; then
   exec docker run --rm "${AS_USER[@]}" -v "$PWD":/work -w /work "$IMAGE" "$@"
 fi
 
-# android: standard cache convention — versioned root so an IREE bump can't poison caches.
+# Runtime build images: standard cache convention — versioned root so an IREE bump
+# can't poison caches.
 CACHE="${IREE_CACHE:-$HOME/.cache/skainet-iree/$IREE_VERSION}"
 mkdir -p "$PWD/out" "$CACHE/build-host"
+
+if [ "$ROLE" = "linux-arm64" ]; then
+  mkdir -p "$CACHE/build-linux-arm64"
+  exec docker run --rm "${AS_USER[@]}" \
+    -v "$PWD":/src:ro -v "$PWD/out":/out \
+    -v "$CACHE/build-host":/iree/build-host \
+    -v "$CACHE/build-linux-arm64":/iree/build-linux-arm64 \
+    "$IMAGE" "$@"
+fi
+
 ABI=""
 for a in "$@"; do
   case "$a" in armeabi-v7a|arm64-v8a) ABI="$a"; break ;; esac

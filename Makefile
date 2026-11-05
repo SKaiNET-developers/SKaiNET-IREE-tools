@@ -4,7 +4,7 @@ export
 
 REGISTRY ?= skainet
 
-.PHONY: all compiler cuda android dev verify test-convert print-versions
+.PHONY: all compiler cuda android linux-arm64 dev verify verify-cli test-convert print-versions
 
 all: compiler android
 
@@ -33,6 +33,13 @@ android:
 	  -t $(REGISTRY)/iree-android:$(IREE_VERSION) \
 	  docker/android
 
+linux-arm64:
+	docker build \
+	  --build-arg IREE_VERSION=$(IREE_VERSION) \
+	  --build-arg IREE_GIT_REF=$(IREE_GIT_REF) \
+	  -t $(REGISTRY)/iree-linux-arm64:$(IREE_VERSION) \
+	  docker/linux-arm64
+
 # Vendor base with FULL submodules (can build iree-compile from source).
 # Very large — only build when a proprietary vendor layer needs it.
 dev:
@@ -44,7 +51,10 @@ dev:
 	  -t $(REGISTRY)/iree-dev:$(IREE_VERSION) \
 	  docker/dev
 
-verify:
+verify-cli:
+	python3 -m unittest discover -s verify -p 'test_compiler_entrypoint.py' -v
+
+verify: verify-cli
 	verify/verify-vmfb.sh
 	verify/verify-embedder-so.sh
 
