@@ -25,6 +25,7 @@ ANDROID_API=29
 | `skainet/iree-compiler:3.11.0` | Pinned `iree-compile` + host `iree-run-module` (pip) + clang/lld for Android system-.so linking | `make compiler` |
 | `skainet/iree-compiler:3.11.0-cuda` | Same, on nvidia/cuda 12.4.1 for GPU-enabled host compiles | `make cuda` |
 | `skainet/iree-android:3.11.0` | IREE **runtime source tree** + NDK r27c; cross-builds JNI `.so`s, `iree-run-module`, static-lib SDKs for `arm64-v8a` / `armeabi-v7a` | `make android` |
+| `skainet/iree-linux-arm64:3.11.0` | IREE **runtime source tree** for glibc Linux ARM64 boards; builds `iree-run-module` / `iree-benchmark-module`, static-lib SDKs and the upstream license set — the native, no-Python counterpart of the `iree-base-runtime` wheel | `make linux-arm64` |
 | `skainet/iree-dev:3.11.0` | Full-submodule source tree (compiler buildable) — vendor base, huge, opt-in | `make dev` |
 
 Every image bakes `ENV IREE_VERSION` (+`NDK_VERSION`) and OCI labels — read pins from the
@@ -53,6 +54,11 @@ bin/iree-run android build-so arm64-v8a --name skainet_embedder \
 # On-device tools:
 bin/iree-run android build-runtime arm64-v8a --vulkan
 bin/iree-run android deploy arm64-v8a model.vmfb
+
+# Native runtime tools for a glibc Linux ARM64 board (no Python on the target);
+# result in ./out: iree-run-module-linux-arm64, licenses/, iree-runtime-build.json:
+bin/iree-run linux-arm64 build-runtime --vulkan
+bin/iree-run linux-arm64 export-sdk --vulkan        # headers+static libs for C-ABI/JNI workers
 ```
 
 `bin/iree-run` auto-builds a missing image and applies the standard mounts. Run bare
@@ -75,16 +81,30 @@ compiler image to pick up entrypoint changes; the IREE version pin is unchanged.
 
 ## Cache convention
 
-Android cross-builds reuse warm CMake trees via two mounts, handled by `bin/iree-run`:
+Android and Linux ARM64 runtime builds reuse warm CMake trees via two mounts, handled
+by `bin/iree-run`:
 
 ```
 ${IREE_CACHE:-$HOME/.cache/skainet-iree/<IREE_VERSION>}/build-host  → /iree/build-host
 ${IREE_CACHE:-...}/build-<abi>                                      → /iree/build-<abi>
+${IREE_CACHE:-...}/build-linux-arm64                                → /iree/build-linux-arm64
 ```
 
 The cache root is versioned so an IREE bump can never poison caches. Pre-migration warm
 caches keep working: `IREE_CACHE=$HOME/whisper_iree_cache bin/iree-run android …`
 (identical internal paths).
+
+## Host portability
+
+Everything here runs the same from a macOS laptop (Apple Silicon: arm64 containers,
+native aarch64 builds) and from a Linux box (amd64: the linux-arm64 image cross-compiles
+with the distro GNU toolchain; arm64: native). The linux-arm64 entrypoint validates the
+warm `build-host` cache by ELF machine and rebuilds it when the cache came from a host
+of another architecture, so moving a checkout or cache between machines cannot poison a
+build. Outputs land in `./out` **on the host**; deploying to a glibc Linux ARM64 board
+(an Arduino UNO Q-class SBC, or the CPU side of a Synaptics Astra board) is a plain
+`scp out/iree-run-module-linux-arm64 user@board:` — no adb, no Python, no container on
+the board.
 
 ## iOS
 

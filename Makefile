@@ -4,7 +4,7 @@ export
 
 REGISTRY ?= skainet
 
-.PHONY: all compiler cuda android dev verify verify-cli print-versions
+.PHONY: all compiler cuda android linux-arm64 dev verify verify-cli print-versions
 
 all: compiler android
 
@@ -32,6 +32,13 @@ android:
 	  --build-arg ANDROID_API=$(ANDROID_API) \
 	  -t $(REGISTRY)/iree-android:$(IREE_VERSION) \
 	  docker/android
+
+linux-arm64:
+	docker build \
+	  --build-arg IREE_VERSION=$(IREE_VERSION) \
+	  --build-arg IREE_GIT_REF=$(IREE_GIT_REF) \
+	  -t $(REGISTRY)/iree-linux-arm64:$(IREE_VERSION) \
+	  docker/linux-arm64
 
 # Vendor base with FULL submodules (can build iree-compile from source).
 # Very large — only build when a proprietary vendor layer needs it.
