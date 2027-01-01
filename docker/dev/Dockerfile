@@ -14,8 +14,8 @@ RUN test -n "${IREE_VERSION}" && test -n "${NDK_VERSION}" \
  || { echo "IREE_VERSION and NDK_VERSION build-args required (use make)"; exit 1; }
 
 LABEL org.opencontainers.image.title="skainet/iree-dev" \
-      org.opencontainers.image.description="Full IREE source tree (compiler buildable) + Android NDK — vendor base (SKaiNET-iree-toolchain)" \
-      org.opencontainers.image.source="https://github.com/SKaiNET-developers/SKaiNET-iree-toolchain" \
+      org.opencontainers.image.description="Full IREE source tree (compiler buildable) + Android NDK — vendor base (SKaiNET-IREE-tools)" \
+      org.opencontainers.image.source="https://github.com/SKaiNET-developers/SKaiNET-IREE-tools" \
       iree.version="${IREE_VERSION}" \
       ndk.version="${NDK_VERSION}"
 ENV DEBIAN_FRONTEND=noninteractive \

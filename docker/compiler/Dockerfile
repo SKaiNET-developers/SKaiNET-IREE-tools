@@ -12,8 +12,8 @@ ARG IREE_PIP_FIND_LINKS=
 RUN test -n "${IREE_VERSION}" || { echo "IREE_VERSION build-arg required (use make)"; exit 1; }
 
 LABEL org.opencontainers.image.title="skainet/iree-compiler" \
-      org.opencontainers.image.description="Pinned iree-compile + host iree-run-module (SKaiNET-iree-toolchain)" \
-      org.opencontainers.image.source="https://github.com/SKaiNET-developers/SKaiNET-iree-toolchain" \
+      org.opencontainers.image.description="Pinned iree-compile + host iree-run-module (SKaiNET-IREE-tools)" \
+      org.opencontainers.image.source="https://github.com/SKaiNET-developers/SKaiNET-IREE-tools" \
       iree.version="${IREE_VERSION}"
 # Consumers read the pin from the image, never from a Dockerfile:
 #   docker run --rm skainet/iree-compiler:<ver> sh -c 'echo $IREE_VERSION'

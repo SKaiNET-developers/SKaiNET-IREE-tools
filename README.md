@@ -1,4 +1,4 @@
-# SKaiNET-IREE-toolchain
+# SKaiNET-IREE-tools
 
 One home for all dockerized [IREE](https://iree.dev) tooling used across SKaiNET projects.
 Consolidates 6 previously scattered per-repo Dockerfiles (whisper, moonshine, embedder,
