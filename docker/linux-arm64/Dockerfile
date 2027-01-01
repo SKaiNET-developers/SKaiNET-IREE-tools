@@ -19,8 +19,8 @@ RUN test -n "${IREE_VERSION}" \
  || { echo "IREE_VERSION build-arg required (use make)"; exit 1; }
 
 LABEL org.opencontainers.image.title="skainet/iree-linux-arm64" \
-      org.opencontainers.image.description="IREE runtime source tree + Linux AArch64 (cross-)build env (SKaiNET-iree-toolchain)" \
-      org.opencontainers.image.source="https://github.com/SKaiNET-developers/SKaiNET-iree-toolchain" \
+      org.opencontainers.image.description="IREE runtime source tree + Linux AArch64 (cross-)build env (SKaiNET-IREE-tools)" \
+      org.opencontainers.image.source="https://github.com/SKaiNET-developers/SKaiNET-IREE-tools" \
       iree.version="${IREE_VERSION}"
 ENV DEBIAN_FRONTEND=noninteractive \
     IREE_VERSION=${IREE_VERSION} \

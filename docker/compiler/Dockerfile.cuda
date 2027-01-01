@@ -12,7 +12,7 @@ ARG IREE_PIP_FIND_LINKS=
 RUN test -n "${IREE_VERSION}" || { echo "IREE_VERSION build-arg required (use make)"; exit 1; }
 
 LABEL org.opencontainers.image.title="skainet/iree-compiler-cuda" \
-      org.opencontainers.image.source="https://github.com/SKaiNET-developers/SKaiNET-iree-toolchain" \
+      org.opencontainers.image.source="https://github.com/SKaiNET-developers/SKaiNET-IREE-tools" \
       iree.version="${IREE_VERSION}"
 ENV IREE_VERSION=${IREE_VERSION}
 
